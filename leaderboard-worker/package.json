@@ -1,6 +1,6 @@
 {
   "name": "hatch-108-leaderboard-worker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Cloudflare Workers + D1 SQLite global leaderboard API for The Hatch: 108",
   "scripts": {

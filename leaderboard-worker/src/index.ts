@@ -353,7 +353,7 @@ async function handlePostScore(request: Request, env: Env): Promise<Response> {
   );
 
   const platform = sanitizeShortField(payload.platform, "Unknown", 16);
-  const clientVersion = sanitizeShortField(payload.client_version, "1.0.0", 16);
+  const clientVersion = sanitizeShortField(payload.client_version, "1.0.1", 16);
 
   const insertResult = await env.DB.prepare(
     `INSERT INTO scores (name, resets, elapsed_seconds, platform, client_version, ip_hash)

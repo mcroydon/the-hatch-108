@@ -2,7 +2,7 @@ class_name GameConfig
 extends RefCounted
 
 const GAME_TITLE := "THE HATCH: 108"
-const GAME_VERSION := "1.0.0"
+const GAME_VERSION := "1.0.1"
 
 # Canon Lost Swan Station timing constants (in seconds)
 const CYCLE_DURATION_SECONDS: float = 108.0 * 60.0   # 6480s (108:00)
