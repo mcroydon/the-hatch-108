@@ -1,0 +1,18 @@
+{
+  "name": "hatch-108-leaderboard-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Workers + D1 SQLite global leaderboard API for The Hatch: 108",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply hatch-leaderboard --local",
+    "db:migrate:remote": "wrangler d1 migrations apply hatch-leaderboard --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "typescript": "^5.7.3",
+    "wrangler": "^3.108.0"
+  }
+}

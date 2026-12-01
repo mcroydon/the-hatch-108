@@ -1,0 +1,15 @@
+name = "hatch-108-leaderboard"
+main = "src/index.ts"
+compatibility_date = "2025-02-14"
+
+# Cloudflare D1 SQLite database (scales to zero; generous free tier)
+# Run `npx wrangler d1 create hatch-leaderboard` and paste your database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "hatch-leaderboard"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+# Optional salt for privacy-preserving per-IP rate limiting (override via `wrangler secret put RATE_LIMIT_SALT`)
+RATE_LIMIT_SALT = "hatch-108-default-salt-change-me"
