@@ -1,6 +1,7 @@
 # THE HATCH: 108
 
-**Play in your browser or download for macOS, Windows, and Linux on itch.io:** https://mcroydon.itch.io/hatch
+**Play in your browser or download for macOS, Windows, and Linux on itch.io:** https://mcroydon.itch.io/hatch  
+**Live Global Leaderboard:** https://hatch-108-leaderboard.mcroydon.workers.dev
 
 A cross-platform, *Desert Bus*-inspired 108-minute real-time subterranean bunker countdown game built in **Godot 4** (v1.0.1), featuring **Clean HD Photorealistic** rendering by default with an instant toggle to a mid-1990s **Sierra On-Line SVGA** dithered mode.
 

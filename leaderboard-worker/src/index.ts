@@ -1,3 +1,5 @@
+import { renderLeaderboardHtml } from "./leaderboard_page";
+
 export interface Env {
   DB: D1Database;
   RATE_LIMIT_SALT?: string;
@@ -50,6 +52,20 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept",
 };
+
+function htmlResponse(html: string, status = 200): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=60",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'",
+    },
+  });
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -122,6 +138,14 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (url.pathname === "/" || url.pathname === "/index.html")
+    ) {
+      const resp = htmlResponse(renderLeaderboardHtml());
+      return request.method === "HEAD" ? new Response(null, { status: resp.status, headers: resp.headers }) : resp;
+    }
 
     if (request.method === "GET" && url.pathname === "/api/health") {
       return jsonResponse({

@@ -10,6 +10,7 @@ Because **THE HATCH: 108** is open source under the MIT License, leaderboard pro
 4. **Anonymized Per-IP Rate Limiting:** Tracks salted SHA-256 IP hashes (never raw IPs) to cap session creation and score submissions per hour.
 
 ## Endpoints
+- `GET /` — Public in-world Station 03 CRT HTML leaderboard powered by `/api/scores`.
 - `GET /api/health` — Health check and current `pow_difficulty`.
 - `GET /api/scores?limit=25` — Top verified shifts ordered by resets, then duration.
 - `POST /api/sessions/start` — Begin a server-tracked shift session (`{ session_id, challenge, pow_difficulty }`).
