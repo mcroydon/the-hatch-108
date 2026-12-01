@@ -6,7 +6,7 @@ shader_type canvas_item;
 //                        + faint SVGA CRT scanline softness)
 //   u_svga_mode = 0.0 : Clean modern HD photorealism (subtle film grain & vignette only)
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
-uniform float u_svga_mode : hint_range(0.0, 1.0) = 1.0;
+uniform float u_svga_mode : hint_range(0.0, 1.0) = 0.0;
 uniform float u_time = 0.0;
 
 float bayer4x4(vec2 pos) {

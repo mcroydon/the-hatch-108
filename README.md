@@ -1,6 +1,6 @@
 # THE HATCH: 108
 
-A cross-platform, *Desert Bus*-inspired 108-minute real-time subterranean bunker countdown game built in **Godot 4**, rendered in a photorealistic mid-1990s **Sierra On-Line SVGA** style (with an instant toggle to Clean HD Photorealism).
+A cross-platform, *Desert Bus*-inspired 108-minute real-time subterranean bunker countdown game built in **Godot 4**, featuring Clean HD photorealistic rendering by default with an instant toggle to a mid-1990s **Sierra On-Line SVGA** dithered mode.
 
 ## Gameplay Rules
 - **Real-time 108:00 cycle:** A mechanical 5-flap split-flap display (3 white-on-black minute flaps + 2 black-on-white second flaps) counts down in real time with no pause.
@@ -19,10 +19,10 @@ A cross-platform, *Desert Bus*-inspired 108-minute real-time subterranean bunker
 godot --path .
 ```
 
-### Visual Style Pivot (Sierra SVGA ↔ Clean HD)
+### Visual Style Toggle (Clean HD ↔ Sierra SVGA)
 Open the top **Display** menu at any time to switch instantly between:
-- **Mid-90s Sierra SVGA (Dithered)** — default ordered Bayer dither & subtle SVGA scanlines.
-- **Clean HD Photorealistic** — crisp native high-resolution rendering.
+- **Clean HD Photorealistic** — default crisp native high-resolution rendering.
+- **Mid-90s Sierra SVGA (Dithered)** — optional ordered Bayer dither & subtle SVGA scanlines.
 
 ### Developer Verification Flags (Unranked)
 For testing alarm transitions and System Failure without waiting 104 minutes (leaderboard submission is automatically disabled when any debug flag is used):

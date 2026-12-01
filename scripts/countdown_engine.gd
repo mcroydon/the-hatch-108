@@ -146,6 +146,12 @@ func submit_code(raw_input: String) -> Dictionary:
 	return {"ok": true, "reason": "RESET"}
 
 
+func abandon_shift() -> void:
+	if state != State.RUNNING:
+		return
+	_trigger_system_failure()
+
+
 func _trigger_system_failure() -> void:
 	if state == State.SYSTEM_FAILURE:
 		return

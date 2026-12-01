@@ -37,7 +37,7 @@ var _failure_seq_elapsed: float = 0.0
 var _failure_dialog_shown: bool = false
 var _pending_final_resets: int = 0
 var _pending_final_elapsed: float = 0.0
-var _svga_mode_enabled: bool = true
+var _svga_mode_enabled: bool = false
 var _open_dialog_count: int = 0
 var _screenshot_timer: float = -1.0
 var _screenshot_taken: bool = false
@@ -65,7 +65,7 @@ func _ready() -> void:
 
 	# Restore persisted display & audio settings
 	var settings := _leaderboard.load_settings()
-	_svga_mode_enabled = bool(settings.get("svga_mode", true))
+	_svga_mode_enabled = bool(settings.get("svga_mode", false))
 	if int(_debug_opts.get("svga_override", -1)) == 0:
 		_svga_mode_enabled = false
 	elif int(_debug_opts.get("svga_override", -1)) == 1:
@@ -401,7 +401,7 @@ func _build_sierra_menu_bar(parent: Control) -> void:
 	mb_lb.text = "Leaderboard"
 	mb_lb.switch_on_hover = true
 	_menu_leaderboard = mb_lb.get_popup()
-	_menu_leaderboard.add_item("High Scores & Cloudflare D1 Setup...", 40)
+	_menu_leaderboard.add_item("High Scores...", 40)
 	_menu_leaderboard.id_pressed.connect(_on_leaderboard_menu_id)
 	hbox.add_child(mb_lb)
 
@@ -613,7 +613,7 @@ func _on_game_menu_id(id: int) -> void:
 			_begin_shift(GameConfig.CYCLE_DURATION_SECONDS)
 		11:
 			if _engine.is_running():
-				_engine.advance(_engine.remaining_seconds + 1.0)
+				_engine.abandon_shift()
 		12:
 			if not _engine.is_running():
 				_clear_dialogs()

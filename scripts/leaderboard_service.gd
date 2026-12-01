@@ -31,19 +31,19 @@ func _ready() -> void:
 
 
 func has_remote_backend() -> bool:
-	return not worker_url.strip_edges().is_empty()
+	return not GameConfig.DEFAULT_WORKER_URL.strip_edges().is_empty()
 
 
-func set_worker_url(url: String) -> void:
-	worker_url = url.strip_edges().trim_suffix("/")
+func set_player_name(raw_name: String) -> String:
+	last_player_name = sanitize_player_name(raw_name)
 	save_settings()
+	return last_player_name
 
 
 func load_settings() -> Dictionary:
 	var data := {
-		"worker_url": GameConfig.DEFAULT_WORKER_URL,
 		"last_player_name": "DESMOND",
-		"svga_mode": true,
+		"svga_mode": false,
 		"muted": false,
 		"volume": 0.85,
 	}
@@ -52,18 +52,20 @@ func load_settings() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
 			for k in parsed.keys():
-				data[k] = parsed[k]
-	worker_url = str(data.get("worker_url", GameConfig.DEFAULT_WORKER_URL)).strip_edges().trim_suffix("/")
+				if k != "worker_url":
+					data[k] = parsed[k]
+	worker_url = GameConfig.DEFAULT_WORKER_URL.strip_edges().trim_suffix("/")
 	last_player_name = str(data.get("last_player_name", "DESMOND"))
 	return data
 
 
 func save_settings(extra: Dictionary = {}) -> void:
 	var current := load_settings() if FileAccess.file_exists(GameConfig.SETTINGS_PATH) else {}
-	current["worker_url"] = worker_url
+	current.erase("worker_url")
 	current["last_player_name"] = last_player_name
 	for k in extra.keys():
-		current[k] = extra[k]
+		if k != "worker_url":
+			current[k] = extra[k]
 	var f := FileAccess.open(GameConfig.SETTINGS_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(current, "\t"))
@@ -105,6 +107,8 @@ func sanitize_player_name(raw_name: String) -> String:
 
 
 func record_score(player_name: String, resets: int, elapsed_seconds: float, platform: String = "") -> Dictionary:
+	if resets < GameConfig.MIN_RESETS_FOR_LEADERBOARD:
+		return {}
 	var clean_name := sanitize_player_name(player_name)
 	last_player_name = clean_name
 	save_settings()
@@ -132,7 +136,7 @@ func record_score(player_name: String, resets: int, elapsed_seconds: float, plat
 
 func fetch_global_scores(limit: int = 25) -> void:
 	if not has_remote_backend():
-		global_scores_loaded.emit([], "No Cloudflare Worker URL configured.")
+		global_scores_loaded.emit([], "Global leaderboard is currently unavailable.")
 		return
 	var endpoint := "%s/api/scores?limit=%d" % [worker_url, clampi(limit, 1, 100)]
 	var err := _http_fetch.request(endpoint, ["Accept: application/json"], HTTPClient.METHOD_GET)

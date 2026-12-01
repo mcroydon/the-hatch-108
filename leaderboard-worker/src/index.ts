@@ -127,14 +127,17 @@ async function handlePostScore(request: Request, env: Env): Promise<Response> {
   const resets = Number(payload.resets);
   const elapsedSeconds = Number(payload.elapsed_seconds);
 
-  if (!Number.isInteger(resets) || resets < 0 || resets > MAX_RESETS) {
-    return jsonResponse({ error: "Invalid reset count" }, 400);
+  if (!Number.isInteger(resets) || resets < 1 || resets > MAX_RESETS) {
+    return jsonResponse(
+      { error: "At least 1 completed timer reset is required for the leaderboard" },
+      400
+    );
   }
   if (!Number.isInteger(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > 60 * 60 * 24 * 365) {
     return jsonResponse({ error: "Invalid shift duration" }, 400);
   }
   // Enforce Desert Bus physics: each reset requires waiting through the 104-minute lock window
-  if (resets > 0 && elapsedSeconds < resets * MIN_SECONDS_PER_RESET) {
+  if (elapsedSeconds < resets * MIN_SECONDS_PER_RESET) {
     return jsonResponse({ error: "Shift duration is inconsistent with reset count" }, 422);
   }
 

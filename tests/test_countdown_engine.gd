@@ -91,6 +91,17 @@ func _test_countdown_lifecycle() -> void:
 	var late := engine.submit_code("4 8 15 16 23 42")
 	_assert_true(not bool(late["ok"]) and late["reason"] == "INACTIVE", "Rejects code after System Failure")
 
+	# Abandoning a shift records true elapsed time rather than full 108m cycle
+	var e2 := CountdownEngine.new()
+	var abandon_elapsed := [-1.0]
+	e2.system_failed.connect(func(_r: int, el: float) -> void: abandon_elapsed[0] = el)
+	e2.start_shift()
+	e2.advance(12.5)
+	e2.abandon_shift()
+	_assert_true(e2.is_failed(), "abandon_shift transitions to SYSTEM_FAILURE")
+	_assert_true(absf(abandon_elapsed[0] - 12.5) < 0.01, "abandon_shift logs true elapsed duration")
+	_assert_eq(e2.get_final_reset_count(), 0, "abandon_shift preserves 0 resets")
+
 
 func _test_validation_rules() -> void:
 	var engine := CountdownEngine.new()
@@ -106,6 +117,7 @@ func _test_leaderboard_helpers() -> void:
 	var svc := LeaderboardService.new()
 	_assert_eq(svc.sanitize_player_name("  Desmond!! <script>  "), "Desmond script", "Sanitizes unsafe chars and length")
 	_assert_eq(svc.sanitize_player_name("   "), "OPERATOR", "Falls back to OPERATOR on blank")
+	_assert_true(svc.record_score("DESMOND", 0, 120.0).is_empty(), "Rejects 0-reset score locally")
 
 	var list := [
 		{"name": "A", "resets": 1, "elapsed_seconds": 7000},

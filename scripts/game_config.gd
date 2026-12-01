@@ -13,6 +13,7 @@ const RAPID_ALARM_THRESHOLD_SECONDS: float = 10.0    # 10s   (000:10)
 # The Numbers
 const VALID_TOKENS: Array[String] = ["4", "8", "15", "16", "23", "42"]
 const VALID_CODE_DISPLAY := "4 8 15 16 23 42"
+const MIN_RESETS_FOR_LEADERBOARD := 1
 
 # Exact normalized layout coordinates matched to assets/textures/bunker_main.jpg (1376x768)
 const CLOCK_RECT_NORM := Rect2(0.3175, 0.2400, 0.3745, 0.1590)
@@ -24,8 +25,8 @@ const BEACON_RIGHT_NORM := Vector2(0.8984, 0.1321)
 const SETTINGS_PATH := "user://settings.json"
 const LOCAL_LEADERBOARD_PATH := "user://leaderboard.json"
 
-# Default Cloudflare Worker URL (empty until user deploys leaderboard-worker/ and configures it)
-const DEFAULT_WORKER_URL := ""
+# Default Cloudflare Worker URL (isolated Workers + D1 leaderboard)
+const DEFAULT_WORKER_URL := "https://hatch-108-leaderboard.mcroydon.workers.dev"
 
 # Parsed developer CLI options (strictly unranked — never shown in gameplay UI)
 static func parse_debug_options() -> Dictionary:

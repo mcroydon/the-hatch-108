@@ -105,10 +105,18 @@ func _ready() -> void:
 		_name_input.editable = false
 		_submit_btn.disabled = true
 		_feedback_lbl.text = "Unranked debug/test launch — leaderboard submission is disabled."
+	elif _resets < GameConfig.MIN_RESETS_FOR_LEADERBOARD:
+		_name_input.editable = false
+		_submit_btn.disabled = true
+		_feedback_lbl.text = "Complete at least 1 timer reset to qualify for the leaderboard."
 	elif _service and _service.has_remote_backend():
-		_feedback_lbl.text = "Scores save locally and sync to your Cloudflare D1 global leaderboard."
+		_feedback_lbl.text = "Enter your callsign above to record your shift on the local and global leaderboards."
+		_name_input.call_deferred("grab_focus")
+		_name_input.call_deferred("select_all")
 	else:
-		_feedback_lbl.text = "Scores save to the local leaderboard (configure Cloudflare Worker URL in Leaderboard for global sync)."
+		_feedback_lbl.text = "Enter your callsign above to save your shift to the local leaderboard."
+		_name_input.call_deferred("grab_focus")
+		_name_input.call_deferred("select_all")
 
 	if _service:
 		_service.score_submitted_global.connect(_on_global_submit_result)
@@ -145,14 +153,14 @@ func _exit_tree() -> void:
 
 
 func _on_submit_pressed() -> void:
-	if _submitted or not _is_ranked or _service == null:
+	if _submitted or not _is_ranked or _resets < GameConfig.MIN_RESETS_FOR_LEADERBOARD or _service == null:
 		return
 	_submitted = true
 	_submit_btn.disabled = true
 	_name_input.editable = false
 	var entry := _service.record_score(_name_input.text, _resets, _elapsed_seconds)
 	if _service.has_remote_backend():
-		_feedback_lbl.text = "Saved locally as %s. Uploading to Cloudflare D1..." % entry["name"]
+		_feedback_lbl.text = "Saved locally as %s. Uploading to global leaderboard..." % entry["name"]
 	else:
 		_feedback_lbl.text = "Recorded locally as %s (%d resets)." % [entry["name"], entry["resets"]]
 

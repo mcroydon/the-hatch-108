@@ -138,10 +138,15 @@ static func build_theme() -> Theme:
 
 	# LineEdit (recessed white/cream field)
 	var le_normal := make_bevel_box(Color(0.95, 0.95, 0.92), false, 2, 8, 5)
+	var le_readonly := make_bevel_box(Color(0.84, 0.85, 0.82), false, 2, 8, 5)
 	theme.set_stylebox("normal", "LineEdit", le_normal)
 	theme.set_stylebox("focus", "LineEdit", le_normal)
+	theme.set_stylebox("read_only", "LineEdit", le_readonly)
 	theme.set_color("font_color", "LineEdit", INK_DARK)
+	theme.set_color("font_uneditable_color", "LineEdit", Color(0.36, 0.37, 0.35))
 	theme.set_color("font_placeholder_color", "LineEdit", Color(0.48, 0.48, 0.46))
+	theme.set_color("font_selected_color", "LineEdit", INK_LIGHT)
+	theme.set_color("selection_color", "LineEdit", TITLEBAR_BG)
 	theme.set_color("caret_color", "LineEdit", INK_DARK)
 
 	# Labels

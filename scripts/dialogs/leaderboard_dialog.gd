@@ -8,8 +8,8 @@ var _tab_local_btn: Button
 var _tab_global_btn: Button
 var _status_lbl: Label
 var _table_text: RichTextLabel
-var _url_input: LineEdit
-var _showing_global: bool = false
+var _callsign_input: LineEdit
+var _showing_global: bool = true
 
 
 func setup(service: LeaderboardService) -> void:
@@ -29,15 +29,15 @@ func _ready() -> void:
 	tab_row.add_theme_constant_override("separation", 8)
 	body.add_child(tab_row)
 
+	_tab_global_btn = Button.new()
+	_tab_global_btn.text = "Global High Scores"
+	_tab_global_btn.pressed.connect(_show_global)
+	tab_row.add_child(_tab_global_btn)
+
 	_tab_local_btn = Button.new()
 	_tab_local_btn.text = "Local High Scores"
 	_tab_local_btn.pressed.connect(_show_local)
 	tab_row.add_child(_tab_local_btn)
-
-	_tab_global_btn = Button.new()
-	_tab_global_btn.text = "Global (Cloudflare D1)"
-	_tab_global_btn.pressed.connect(_show_global)
-	tab_row.add_child(_tab_global_btn)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,27 +73,29 @@ func _ready() -> void:
 	_table_text.add_theme_color_override("default_color", Color(0.36, 0.96, 0.48))
 	ledger_panel.add_child(_table_text)
 
-	# Cloudflare Worker URL configuration row
-	var cfg_box := HBoxContainer.new()
-	cfg_box.add_theme_constant_override("separation", 8)
-	body.add_child(cfg_box)
+	# Operator Callsign editor row (persists for leaderboard submissions)
+	var callsign_row := HBoxContainer.new()
+	callsign_row.add_theme_constant_override("separation", 8)
+	body.add_child(callsign_row)
 
-	var url_lbl := Label.new()
-	url_lbl.text = "Worker URL:"
-	url_lbl.add_theme_font_size_override("font_size", 12)
-	cfg_box.add_child(url_lbl)
+	var cs_lbl := Label.new()
+	cs_lbl.text = "Operator Callsign:"
+	cs_lbl.add_theme_font_size_override("font_size", 12)
+	callsign_row.add_child(cs_lbl)
 
-	_url_input = LineEdit.new()
-	_url_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_url_input.placeholder_text = "https://your-hatch-leaderboard.workers.dev"
+	_callsign_input = LineEdit.new()
+	_callsign_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_callsign_input.max_length = 16
+	_callsign_input.placeholder_text = "Enter your callsign (1-16 chars)..."
 	if _service:
-		_url_input.text = _service.worker_url
-	cfg_box.add_child(_url_input)
+		_callsign_input.text = _service.last_player_name
+	_callsign_input.text_submitted.connect(func(_t: String) -> void: _on_save_callsign())
+	callsign_row.add_child(_callsign_input)
 
-	var save_url_btn := Button.new()
-	save_url_btn.text = "Save URL"
-	save_url_btn.pressed.connect(_on_save_url)
-	cfg_box.add_child(save_url_btn)
+	var save_cs_btn := Button.new()
+	save_cs_btn.text = "Save Callsign"
+	save_cs_btn.pressed.connect(_on_save_callsign)
+	callsign_row.add_child(save_cs_btn)
 
 	# Bottom close row
 	var btn_row := HBoxContainer.new()
@@ -111,7 +113,10 @@ func _ready() -> void:
 	if _service:
 		_service.global_scores_loaded.connect(_on_global_loaded)
 
-	_show_local()
+	if _service and _service.has_remote_backend():
+		_show_global()
+	else:
+		_show_local()
 
 
 func _exit_tree() -> void:
@@ -119,13 +124,12 @@ func _exit_tree() -> void:
 		_service.global_scores_loaded.disconnect(_on_global_loaded)
 
 
-func _on_save_url() -> void:
+func _on_save_callsign() -> void:
 	if _service == null:
 		return
-	_service.set_worker_url(_url_input.text)
-	_status_lbl.text = "Saved Cloudflare Worker endpoint." if _service.has_remote_backend() else "Cleared remote endpoint (Local-only mode)."
-	if _showing_global:
-		_show_global()
+	var saved := _service.set_player_name(_callsign_input.text)
+	_callsign_input.text = saved
+	_status_lbl.text = "Operator callsign saved as '%s'." % saved
 
 
 func _show_local() -> void:
@@ -138,19 +142,10 @@ func _show_local() -> void:
 func _show_global() -> void:
 	_showing_global = true
 	if _service == null or not _service.has_remote_backend():
-		_status_lbl.text = "Configure your Cloudflare Workers + D1 URL below to enable global rankings."
-		_table_text.text = (
-			"GLOBAL LEADERBOARD NOT CONFIGURED\n\n"
-			+ "Deploy the included 'leaderboard-worker/' project with:\n"
-			+ "  cd leaderboard-worker\n"
-			+ "  npm install\n"
-			+ "  npx wrangler d1 create hatch-leaderboard\n"
-			+ "  npx wrangler d1 migrations apply hatch-leaderboard --remote\n"
-			+ "  npx wrangler deploy\n\n"
-			+ "Then paste your *.workers.dev URL in the Worker URL field below."
-		)
+		_status_lbl.text = "Global leaderboard is currently unavailable."
+		_table_text.text = "GLOBAL LEADERBOARD UNAVAILABLE\n\nSwitch to Local High Scores to view your personal records."
 		return
-	_status_lbl.text = "Connecting to Cloudflare Workers D1 leaderboard..."
+	_status_lbl.text = "Connecting to global leaderboard..."
 	_table_text.text = "LOADING GLOBAL RECORDS..."
 	_service.fetch_global_scores(25)
 
@@ -160,15 +155,15 @@ func _on_global_loaded(scores: Array, error_msg: String) -> void:
 		return
 	if not error_msg.is_empty():
 		_status_lbl.text = "Offline / Error: " + error_msg
-		_table_text.text = "UNABLE TO REACH GLOBAL SERVER\n\n" + error_msg
+		_table_text.text = "UNABLE TO REACH GLOBAL LEADERBOARD\n\n" + error_msg
 		return
-	_status_lbl.text = "Global Cloudflare D1 Leaderboard (%d top shifts)." % scores.size()
+	_status_lbl.text = "Global Leaderboard (%d top shifts)." % scores.size()
 	_render_table(scores)
 
 
 func _render_table(scores: Array) -> void:
 	if scores.is_empty():
-		_table_text.text = "NO COMPLETED SHIFTS RECORDED YET.\n\nComplete a shift until System Failure to log your resets."
+		_table_text.text = "NO QUALIFYING SHIFTS RECORDED YET.\n\nComplete at least 1 timer reset before System Failure to qualify for the leaderboard."
 		return
 
 	var lines: Array[String] = []
