@@ -20,7 +20,7 @@ var _output_label: RichTextLabel
 var _prompt_label: Label
 var _footer_label: Label
 var _crt_material: ShaderMaterial
-var _mono_font: SystemFont
+var _mono_font: Font
 
 var _input_buffer: String = ""
 var _is_unlocked: bool = false
@@ -36,16 +36,7 @@ var _accepting_keyboard: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_mono_font = SystemFont.new()
-	_mono_font.font_names = PackedStringArray([
-		"Menlo",
-		"Consolas",
-		"Liberation Mono",
-		"DejaVu Sans Mono",
-		"Courier New",
-		"monospace",
-	])
-	_mono_font.font_weight = 600
+	_mono_font = SierraTheme.create_mono_font(600)
 	_build_crt_ui()
 	reset_for_new_shift()
 

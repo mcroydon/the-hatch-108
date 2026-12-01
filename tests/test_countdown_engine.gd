@@ -24,6 +24,7 @@ func _init() -> void:
 	_test_countdown_lifecycle()
 	_test_validation_rules()
 	_test_leaderboard_helpers()
+	_test_pow_solver()
 	print("TEST_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -130,3 +131,14 @@ func _test_leaderboard_helpers() -> void:
 	_assert_eq(list[1]["name"], "B", "Secondary sort by elapsed_seconds")
 	_assert_eq(list[2]["name"], "A", "Third place correct")
 	_assert_eq(list[3]["name"], "D", "Zero resets last")
+
+
+func _test_pow_solver() -> void:
+	var prefix := "test-session:reset:1:abcdef0123456789"
+	var nonce := PowSolver.solve_pow(prefix, 3)
+	_assert_true(not nonce.is_empty(), "Solves 12-bit PoW nonce")
+	_assert_true(PowSolver.verify_pow(prefix + ":" + nonce, 3), "Solved PoW hash verifies cleanly")
+	_assert_true(not PowSolver.verify_pow(prefix + ":tampered", 4), "Rejects tampered PoW nonce")
+	var nonce4 := PowSolver.solve_pow("test-session:submit:MATT:deadbeef", 4)
+	_assert_true(not nonce4.is_empty(), "Solves 16-bit (difficulty 4) PoW nonce")
+	_assert_true(PowSolver.verify_pow("test-session:submit:MATT:deadbeef:" + nonce4, 4), "Difficulty 4 PoW verifies cleanly")

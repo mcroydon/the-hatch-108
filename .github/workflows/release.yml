@@ -1,0 +1,216 @@
+name: Release Builds (macOS, Windows, Linux, Web)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test:
+    name: Unit Tests & Worker Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        run: |
+          curl -fSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          rm -f godot.zip
+
+      - name: Import project & run Godot unit tests
+        run: |
+          godot --headless --path . --import || true
+          godot --headless --path . --script res://tests/test_countdown_engine.gd
+
+      - name: Type-check Cloudflare Worker
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: |
+          cd leaderboard-worker
+          npm ci
+          npm run typecheck
+
+  build-linux-web:
+    name: Build Linux & Web (HTML5)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot ${{ env.GODOT_VERSION }} & Export Templates
+        run: |
+          curl -fSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          rm -f godot.zip
+
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL_DIR"
+          curl -fSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz -d tpl_extract
+          mv tpl_extract/templates/* "$TPL_DIR/"
+          rm -rf templates.tpz tpl_extract
+
+      - name: Export Linux & Web builds
+        run: |
+          godot --headless --path . --import || true
+          mkdir -p builds/linux builds/web
+          godot --headless --path . --export-release "Linux" builds/linux/TheHatch108.x86_64
+          chmod +x builds/linux/TheHatch108.x86_64
+          cp LICENSE THIRD_PARTY_LICENSES.md builds/linux/
+          (cd builds/linux && tar -czf ../TheHatch108-linux-x86_64.tar.gz .)
+
+          godot --headless --path . --export-release "Web" builds/web/index.html
+          (cd builds/web && zip -r ../TheHatch108-web.zip .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-web-builds
+          path: |
+            builds/TheHatch108-linux-x86_64.tar.gz
+            builds/TheHatch108-web.zip
+
+  build-windows:
+    name: Build Windows x86_64
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}, Export Templates & rcedit
+        shell: pwsh
+        run: |
+          $v = $env:GODOT_VERSION
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/${v}-stable/Godot_v${v}-stable_win64.exe.zip" -OutFile godot.zip
+          Expand-Archive godot.zip -DestinationPath godot_bin
+          $godotExe = (Get-ChildItem godot_bin -Filter "*console.exe" | Select-Object -First 1).FullName
+          "GODOT_EXE=$godotExe" >> $env:GITHUB_ENV
+
+          $tplDir = "$env:APPDATA\Godot\export_templates\${v}.stable"
+          New-Item -ItemType Directory -Force -Path $tplDir | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/${v}-stable/Godot_v${v}-stable_export_templates.tpz" -OutFile templates.zip
+          Expand-Archive templates.zip -DestinationPath tpl_extract
+          Move-Item -Force tpl_extract\templates\* $tplDir
+
+          Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile "$PWD\rcedit.exe"
+
+      - name: Export Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path builds\windows | Out-Null
+          & $env:GODOT_EXE --headless --path . --import
+          & $env:GODOT_EXE --headless --path . --export-release "Windows Desktop" builds\windows\TheHatch108.exe
+          & "$PWD\rcedit.exe" builds\windows\TheHatch108.exe --set-icon assets\textures\icon.ico
+          Copy-Item LICENSE, THIRD_PARTY_LICENSES.md builds\windows\
+          Compress-Archive -Path builds\windows\* -DestinationPath builds\TheHatch108-windows-x86_64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: builds/TheHatch108-windows-x86_64.zip
+
+  build-macos:
+    name: Build macOS Universal
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot ${{ env.GODOT_VERSION }} & Export Templates
+        run: |
+          curl -fSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip
+          sudo mv Godot.app /Applications/Godot.app
+          sudo ln -sf /Applications/Godot.app/Contents/MacOS/Godot /usr/local/bin/godot
+          rm -f godot.zip
+
+          TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL_DIR"
+          curl -fSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz -d tpl_extract
+          mv tpl_extract/templates/* "$TPL_DIR/"
+          rm -rf templates.tpz tpl_extract
+
+      - name: Export & optionally sign/notarize macOS Universal .app
+        env:
+          MACOS_CERT_BASE64: ${{ secrets.MACOS_CERT_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          godot --headless --path . --import || true
+          mkdir -p builds/macos
+          godot --headless --path . --export-release "macOS" "builds/macos/The Hatch 108.app"
+
+          if [[ -n "$MACOS_CERT_BASE64" && -n "$MACOS_SIGN_IDENTITY" ]]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 16)"
+            echo "$MACOS_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+            codesign --force --deep --options runtime --timestamp \
+              --entitlements tools/macos.entitlements \
+              --sign "$MACOS_SIGN_IDENTITY" \
+              "builds/macos/The Hatch 108.app"
+            codesign --verify --deep --strict "builds/macos/The Hatch 108.app"
+          fi
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "builds/macos/The Hatch 108.app" \
+            "builds/TheHatch108-macos-universal.zip"
+
+          if [[ -n "$APPLE_ID" && -n "$APPLE_TEAM_ID" && -n "$APPLE_APP_SPECIFIC_PASSWORD" && -n "$MACOS_SIGN_IDENTITY" ]]; then
+            xcrun notarytool submit "builds/TheHatch108-macos-universal.zip" \
+              --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait
+            xcrun stapler staple "builds/macos/The Hatch 108.app"
+            rm -f "builds/TheHatch108-macos-universal.zip"
+            ditto -c -k --sequesterRsrc --keepParent \
+              "builds/macos/The Hatch 108.app" \
+              "builds/TheHatch108-macos-universal.zip"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-build
+          path: builds/TheHatch108-macos-universal.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux-web, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 Checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

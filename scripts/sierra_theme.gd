@@ -16,47 +16,32 @@ const INK_LIGHT := Color(0.94, 0.94, 0.90)
 const ACCENT_GREEN := Color(0.12, 0.44, 0.18)
 
 
-static func create_ui_font(weight: int = 500) -> SystemFont:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray([
-		"Chicago",
-		"Geneva",
-		"Tahoma",
-		"Verdana",
-		"Liberation Sans",
-		"DejaVu Sans",
-		"Helvetica Neue",
-		"sans-serif",
-	])
-	f.font_weight = weight
-	return f
+static func create_ui_font(weight: int = 500) -> Font:
+	var path := "res://assets/fonts/IBMPlexSans-Bold.ttf" if weight >= 650 else "res://assets/fonts/IBMPlexSans-Regular.ttf"
+	var f := load(path) as Font
+	if f != null:
+		return f
+	var fallback := SystemFont.new()
+	fallback.font_weight = weight
+	return fallback
 
 
-static func create_serif_font(weight: int = 700) -> SystemFont:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray([
-		"Georgia",
-		"Times New Roman",
-		"Liberation Serif",
-		"DejaVu Serif",
-		"serif",
-	])
-	f.font_weight = weight
-	return f
+static func create_serif_font(weight: int = 700) -> Font:
+	var f := load("res://assets/fonts/IBMPlexSerif-Bold.ttf") as Font
+	if f != null:
+		return f
+	var fallback := SystemFont.new()
+	fallback.font_weight = weight
+	return fallback
 
 
-static func create_mono_font(weight: int = 600) -> SystemFont:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray([
-		"Menlo",
-		"Consolas",
-		"Liberation Mono",
-		"DejaVu Sans Mono",
-		"Courier New",
-		"monospace",
-	])
-	f.font_weight = weight
-	return f
+static func create_mono_font(weight: int = 600) -> Font:
+	var f := load("res://assets/fonts/IBMPlexMono-SemiBold.ttf") as Font
+	if f != null:
+		return f
+	var fallback := SystemFont.new()
+	fallback.font_weight = weight
+	return fallback
 
 
 static func make_bevel_box(

@@ -464,6 +464,10 @@ func _begin_shift(initial_remaining: float) -> void:
 
 	_audio.start_ambience()
 	_audio.set_alarm_phase(_engine.alarm_phase)
+	if _is_ranked_run:
+		_leaderboard.start_remote_session()
+	else:
+		_leaderboard.clear_remote_session()
 	_last_tick_usec = Time.get_ticks_usec()
 	_refresh_menu_states()
 
@@ -584,6 +588,8 @@ func _on_timer_reset() -> void:
 	_update_execute_keycap_style(false)
 	_bunker_mat.set_shader_parameter("u_alert_intensity", 0.0)
 	_bunker_mat.set_shader_parameter("u_em_intensity", 0.0)
+	if _is_ranked_run:
+		_leaderboard.report_remote_reset()
 
 
 func _on_system_failed(final_reset_count: int, total_elapsed_seconds: float) -> void:

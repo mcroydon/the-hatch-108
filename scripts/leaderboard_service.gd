@@ -6,6 +6,7 @@ signal global_scores_loaded(scores: Array, error_msg: String)
 signal score_submitted_global(ok: bool, message: String)
 
 const MAX_LOCAL_ENTRIES := 50
+const MAX_RESET_RETRIES := 3
 
 var worker_url: String = GameConfig.DEFAULT_WORKER_URL
 var last_player_name: String = "DESMOND"
@@ -13,25 +14,59 @@ var last_player_name: String = "DESMOND"
 var _local_scores: Array = []
 var _http_fetch: HTTPRequest
 var _http_submit: HTTPRequest
+var _http_session: HTTPRequest
+var _http_reset: HTTPRequest
+
+# Server-verified anti-spam shift session state
+var _session_id: String = ""
+var _session_challenge: String = ""
+var _pow_difficulty: int = 4
+var _verified_resets: int = 0
+var _pending_reset_num: int = 0
+var _reset_retry_count: int = 0
+var _reset_retry_timer: float = -1.0
+var _last_reset_nonce: String = ""
 
 
 func _ready() -> void:
 	_http_fetch = HTTPRequest.new()
-	_http_fetch.timeout = 8.0
+	_http_fetch.timeout = 10.0
 	_http_fetch.request_completed.connect(_on_fetch_completed)
 	add_child(_http_fetch)
 
 	_http_submit = HTTPRequest.new()
-	_http_submit.timeout = 8.0
+	_http_submit.timeout = 12.0
 	_http_submit.request_completed.connect(_on_submit_completed)
 	add_child(_http_submit)
+
+	_http_session = HTTPRequest.new()
+	_http_session.timeout = 10.0
+	_http_session.request_completed.connect(_on_session_start_completed)
+	add_child(_http_session)
+
+	_http_reset = HTTPRequest.new()
+	_http_reset.timeout = 12.0
+	_http_reset.request_completed.connect(_on_session_reset_completed)
+	add_child(_http_reset)
 
 	load_settings()
 	load_local_scores()
 
 
+func _process(delta: float) -> void:
+	if _reset_retry_timer > 0.0:
+		_reset_retry_timer -= delta
+		if _reset_retry_timer <= 0.0:
+			_reset_retry_timer = -1.0
+			_send_reset_request(_last_reset_nonce)
+
+
 func has_remote_backend() -> bool:
 	return not GameConfig.DEFAULT_WORKER_URL.strip_edges().is_empty()
+
+
+func has_verified_remote_session() -> bool:
+	return not _session_id.is_empty() and _verified_resets >= GameConfig.MIN_RESETS_FOR_LEADERBOARD
 
 
 func set_player_name(raw_name: String) -> String:
@@ -69,6 +104,55 @@ func save_settings(extra: Dictionary = {}) -> void:
 	var f := FileAccess.open(GameConfig.SETTINGS_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(current, "\t"))
+
+
+func clear_remote_session() -> void:
+	_session_id = ""
+	_session_challenge = ""
+	_pow_difficulty = 4
+	_verified_resets = 0
+	_pending_reset_num = 0
+	_reset_retry_count = 0
+	_reset_retry_timer = -1.0
+	_last_reset_nonce = ""
+
+
+func start_remote_session() -> void:
+	clear_remote_session()
+	if not has_remote_backend():
+		return
+	var endpoint := "%s/api/sessions/start" % worker_url
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"Accept: application/json",
+	])
+	_http_session.request(endpoint, headers, HTTPClient.METHOD_POST, "{}")
+
+
+func report_remote_reset() -> void:
+	if not has_remote_backend() or _session_id.is_empty() or _session_challenge.is_empty():
+		return
+	_pending_reset_num = _verified_resets + 1
+	_reset_retry_count = 0
+	var prefix := "%s:reset:%d:%s" % [_session_id, _pending_reset_num, _session_challenge]
+	_last_reset_nonce = PowSolver.solve_pow(prefix, _pow_difficulty)
+	if not _last_reset_nonce.is_empty():
+		_send_reset_request(_last_reset_nonce)
+
+
+func _send_reset_request(pow_nonce: String) -> void:
+	if _session_id.is_empty():
+		return
+	var endpoint := "%s/api/sessions/reset" % worker_url
+	var payload := JSON.stringify({
+		"session_id": _session_id,
+		"pow_nonce": pow_nonce,
+	})
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"Accept: application/json",
+	])
+	_http_reset.request(endpoint, headers, HTTPClient.METHOD_POST, payload)
 
 
 func load_local_scores() -> Array:
@@ -130,7 +214,13 @@ func record_score(player_name: String, resets: int, elapsed_seconds: float, plat
 	local_scores_updated.emit(get_local_scores())
 
 	if has_remote_backend():
-		_submit_remote(entry)
+		if has_verified_remote_session():
+			_submit_remote(entry)
+		else:
+			score_submitted_global.emit(
+				false,
+				"Saved locally. Global upload requires an online verified shift session."
+			)
 	return entry
 
 
@@ -145,11 +235,17 @@ func fetch_global_scores(limit: int = 25) -> void:
 
 
 func _submit_remote(entry: Dictionary) -> void:
+	var prefix := "%s:submit:%s:%s" % [_session_id, entry["name"], _session_challenge]
+	var pow_nonce := PowSolver.solve_pow(prefix, _pow_difficulty)
+	if pow_nonce.is_empty():
+		score_submitted_global.emit(false, "Saved locally. Proof-of-work generation failed.")
+		return
+
 	var endpoint := "%s/api/scores" % worker_url
 	var payload := JSON.stringify({
+		"session_id": _session_id,
 		"name": entry["name"],
-		"resets": entry["resets"],
-		"elapsed_seconds": entry["elapsed_seconds"],
+		"pow_nonce": pow_nonce,
 		"platform": entry["platform"],
 		"client_version": GameConfig.GAME_VERSION,
 	})
@@ -159,7 +255,35 @@ func _submit_remote(entry: Dictionary) -> void:
 	])
 	var err := _http_submit.request(endpoint, headers, HTTPClient.METHOD_POST, payload)
 	if err != OK:
-		score_submitted_global.emit(false, "Could not reach leaderboard server.")
+		score_submitted_global.emit(false, "Saved locally. Could not reach leaderboard server.")
+
+
+func _on_session_start_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		return
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if parsed is Dictionary and bool(parsed.get("ok", false)):
+		_session_id = str(parsed.get("session_id", ""))
+		_session_challenge = str(parsed.get("challenge", ""))
+		_pow_difficulty = clampi(int(parsed.get("pow_difficulty", 4)), 1, 6)
+		_verified_resets = 0
+
+
+func _on_session_reset_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if parsed is Dictionary and bool(parsed.get("ok", false)):
+			_verified_resets = _pending_reset_num
+			_session_challenge = str(parsed.get("challenge", _session_challenge))
+			_pow_difficulty = clampi(int(parsed.get("pow_difficulty", _pow_difficulty)), 1, 6)
+			_reset_retry_count = 0
+			_reset_retry_timer = -1.0
+			return
+
+	# Retry transient network/5xx errors without losing a legitimate shift
+	if (result != HTTPRequest.RESULT_SUCCESS or response_code >= 500) and _reset_retry_count < MAX_RESET_RETRIES:
+		_reset_retry_count += 1
+		_reset_retry_timer = 5.0 * float(_reset_retry_count)
 
 
 func _on_fetch_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -178,7 +302,12 @@ func _on_fetch_completed(result: int, response_code: int, _headers: PackedString
 
 func _on_submit_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
-		score_submitted_global.emit(true, "Score uploaded to global leaderboard.")
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		clear_remote_session()
+		if parsed is Dictionary and parsed.has("rank"):
+			score_submitted_global.emit(true, "Verified & uploaded to global leaderboard (Rank #%d)." % int(parsed["rank"]))
+		else:
+			score_submitted_global.emit(true, "Verified & uploaded to global leaderboard.")
 	else:
 		var msg := "Saved locally. Global upload failed (HTTP %d)." % response_code
 		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())

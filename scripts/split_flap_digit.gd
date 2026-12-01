@@ -71,7 +71,7 @@ var _prev_palette: int = CardPalette.MINUTES_DARK
 
 var _flip_progress: float = 1.0
 var _flip_duration: float = 0.115
-var _digit_font: SystemFont
+var _digit_font: Font
 
 var _top_static: HalfFace
 var _bot_static: HalfFace
@@ -81,18 +81,11 @@ var _hinge_overlay: Control
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_digit_font = SystemFont.new()
-	_digit_font.font_names = PackedStringArray([
-		"DIN Condensed",
-		"Helvetica Neue",
-		"Arial Narrow",
-		"Impact",
-		"Liberation Sans Narrow",
-		"DejaVu Sans",
-		"sans-serif",
-	])
-	_digit_font.font_weight = 700
-	_digit_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	_digit_font = load("res://assets/fonts/BarlowCondensed-Bold.ttf") as Font
+	if _digit_font == null:
+		var sf := SystemFont.new()
+		sf.font_weight = 700
+		_digit_font = sf
 
 	_top_static = HalfFace.new()
 	_top_static.is_top = true
